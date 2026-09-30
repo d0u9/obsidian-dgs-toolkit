@@ -14,6 +14,7 @@ import { SUPPORTED_BLOCKS, blockExample } from './blocks';
 import { normalizePublishingTarget } from './publishing/paths';
 import { checkPublishingSource, checkPublishingTarget, type PathCheck } from './publishing/path-check';
 import type DgsToolkitPlugin from './main';
+import { COMPACT_IMAGES_CLASS, FULL_IMAGES_CLASS, type CompactImageScope } from './compact-images';
 import { applyVariables, typographyVariables } from './typography';
 
 export interface DgsToolkitSettings {
@@ -39,6 +40,11 @@ export interface DgsToolkitSettings {
 	enableFolderPublishing: boolean;
 	publishingSourceFolder: string;
 	publishingTargetFolder: string;
+	enableCompactImages: boolean;
+	compactImageSize: number;
+	compactImageScope: CompactImageScope;
+	compactImageZoom: boolean;
+	compactImageFolders: string;
 }
 
 export const DEFAULT_SETTINGS: DgsToolkitSettings = {
@@ -64,6 +70,11 @@ export const DEFAULT_SETTINGS: DgsToolkitSettings = {
 	enableFolderPublishing: false,
 	publishingSourceFolder: 'publish',
 	publishingTargetFolder: '',
+	enableCompactImages: false,
+	compactImageSize: 200,
+	compactImageScope: 'all',
+	compactImageZoom: true,
+	compactImageFolders: '',
 };
 
 
@@ -72,6 +83,19 @@ export const DEFAULT_SETTINGS: DgsToolkitSettings = {
 export function sanitizeFontFamily(value: string): string {
 	return value.replace(/[;{}]/g, '').trim();
 }
+
+export const COMPACT_IMAGE_MIN = 48;
+export const COMPACT_IMAGE_MAX = 320;
+const COMPACT_IMAGES_DESC = 'Show image embeds as small thumbnails, the way Ulysses does.';
+const COMPACT_ENABLE_DESC = 'Show image embeds as small thumbnails. Toggle with the command palette too.';
+const COMPACT_SCOPE_DESC = `Every note skips notes with cssclasses: ${FULL_IMAGES_CLASS}. Opt-in notes only covers notes with cssclasses: ${COMPACT_IMAGES_CLASS}.`;
+const COMPACT_SCOPE_OPTIONS: Record<CompactImageScope, string> = {
+	'all': 'Every note',
+	'opt-in': 'Opt-in notes only',
+};
+const COMPACT_FOLDERS_DESC = `With opt-in notes only, notes in these folders and their subfolders use thumbnails too. One vault-relative folder per line. A note can still opt out with cssclasses: ${FULL_IMAGES_CLASS}.`;
+const COMPACT_ZOOM_DESC = 'Select a thumbnail to show it at full size. Select it again to shrink it.';
+const COMPACT_SIZE_DESC = `Maximum thumbnail width and height in pixels (${COMPACT_IMAGE_MIN}–${COMPACT_IMAGE_MAX}).`;
 
 const SOURCE_FOLDER_NAME = 'Source folder';
 const SOURCE_FOLDER_DESC = 'Vault-relative folder whose direct subfolders can be published, for example publish.';
@@ -85,7 +109,7 @@ function publishingTargetPlaceholder(): string {
 }
 
 export class DgsToolkitSettingTab extends PluginSettingTab {
-	private activeSection: 'containers' | 'typography' | 'publishing' = 'containers';
+	private activeSection: 'containers' | 'typography' | 'images' | 'publishing' = 'containers';
 	private activeTypographyView: 'reading' | 'editing' = 'reading';
 	private typographyPreview: HTMLElement | null = null;
 	// Dragging a slider repaints on every step; the settings file only needs
@@ -162,6 +186,64 @@ export class DgsToolkitSettingTab extends PluginSettingTab {
 			},
 			{
 				type: 'page',
+				name: 'Compact images',
+				desc: COMPACT_IMAGES_DESC,
+				items: [
+					{
+						name: 'Enable',
+						desc: COMPACT_ENABLE_DESC,
+						control: {
+							type: 'toggle',
+							key: 'enableCompactImages',
+							defaultValue: DEFAULT_SETTINGS.enableCompactImages,
+						},
+					},
+					{
+						name: 'Notes',
+						desc: COMPACT_SCOPE_DESC,
+						control: {
+							type: 'dropdown',
+							key: 'compactImageScope',
+							defaultValue: DEFAULT_SETTINGS.compactImageScope,
+							options: COMPACT_SCOPE_OPTIONS,
+						},
+					},
+					{
+						name: 'Folders',
+						desc: COMPACT_FOLDERS_DESC,
+						control: {
+							type: 'textarea',
+							key: 'compactImageFolders',
+							defaultValue: DEFAULT_SETTINGS.compactImageFolders,
+							placeholder: 'journal/photos',
+							rows: 4,
+						},
+					},
+					{
+						name: 'Click to enlarge',
+						desc: COMPACT_ZOOM_DESC,
+						control: {
+							type: 'toggle',
+							key: 'compactImageZoom',
+							defaultValue: DEFAULT_SETTINGS.compactImageZoom,
+						},
+					},
+					{
+						name: 'Thumbnail size',
+						desc: COMPACT_SIZE_DESC,
+						control: {
+							type: 'slider',
+							key: 'compactImageSize',
+							defaultValue: DEFAULT_SETTINGS.compactImageSize,
+							min: COMPACT_IMAGE_MIN,
+							max: COMPACT_IMAGE_MAX,
+							step: 8,
+						},
+					},
+				],
+			},
+			{
+				type: 'page',
 				name: 'Folder publishing',
 				desc: 'Copy one direct subfolder from the vault to a folder outside the vault. Desktop only.',
 				items: [
@@ -203,8 +285,22 @@ export class DgsToolkitSettingTab extends PluginSettingTab {
 			case 'enableTypography':
 			case 'enableEditingTypography':
 			case 'enableFolderPublishing':
+			case 'enableCompactImages':
+			case 'compactImageZoom':
 				if (typeof value !== 'boolean') return;
 				this.plugin.settings[key] = value;
+				break;
+			case 'compactImageFolders':
+				if (typeof value !== 'string') return;
+				this.plugin.settings.compactImageFolders = value;
+				break;
+			case 'compactImageScope':
+				if (value !== 'all' && value !== 'opt-in') return;
+				this.plugin.settings.compactImageScope = value;
+				break;
+			case 'compactImageSize':
+				if (typeof value !== 'number' || !Number.isFinite(value)) return;
+				this.plugin.settings.compactImageSize = value;
 				break;
 			case 'fontFamily':
 			case 'editingFontFamily':
@@ -240,6 +336,8 @@ export class DgsToolkitSettingTab extends PluginSettingTab {
 		}
 		if (key === 'enableCustomContainers' || key === 'enableEditorColonBlocks') {
 			this.plugin.refreshCustomContainers();
+		} else if (key.startsWith('compactImage') || key === 'enableCompactImages') {
+			this.plugin.applyCompactImageSettings();
 		} else if (key !== 'defaultType') {
 			this.plugin.applyTypographySettings();
 		}
@@ -299,6 +397,10 @@ export class DgsToolkitSettingTab extends PluginSettingTab {
 			this.renderTypographySettings();
 			return;
 		}
+		if (this.activeSection === 'images') {
+			this.renderCompactImageSettings();
+			return;
+		}
 		if (this.activeSection === 'publishing') {
 			this.renderPublishingSettings();
 			return;
@@ -314,6 +416,7 @@ export class DgsToolkitSettingTab extends PluginSettingTab {
 		for (const section of [
 			{ id: 'containers' as const, label: 'Colon blocks' },
 			{ id: 'typography' as const, label: 'Page typography' },
+			{ id: 'images' as const, label: 'Compact images' },
 			{ id: 'publishing' as const, label: 'Folder publishing' },
 		]) {
 			const button = navigation.createEl('button', {
@@ -330,6 +433,75 @@ export class DgsToolkitSettingTab extends PluginSettingTab {
 				this.renderActiveSection();
 			});
 		}
+	}
+
+	private renderCompactImageSettings(): void {
+		new Setting(this.containerEl)
+			.setName('Compact images')
+			.setDesc(COMPACT_IMAGES_DESC)
+			.setHeading();
+
+		new Setting(this.containerEl)
+			.setName('Enable')
+			.setDesc(COMPACT_ENABLE_DESC)
+			.addToggle((toggle) => toggle
+				.setValue(this.plugin.settings.enableCompactImages)
+				.onChange(async (value) => {
+					this.plugin.settings.enableCompactImages = value;
+					this.plugin.applyCompactImageSettings();
+					await this.plugin.saveSettings();
+				}));
+
+		new Setting(this.containerEl)
+			.setName('Notes')
+			.setDesc(COMPACT_SCOPE_DESC)
+			.addDropdown((dropdown) => dropdown
+				.addOptions(COMPACT_SCOPE_OPTIONS)
+				.setValue(this.plugin.settings.compactImageScope)
+				.onChange(async (value) => {
+					if (value !== 'all' && value !== 'opt-in') return;
+					this.plugin.settings.compactImageScope = value;
+					this.plugin.applyCompactImageSettings();
+					await this.plugin.saveSettings();
+				}));
+
+		new Setting(this.containerEl)
+			.setName('Folders')
+			.setDesc(COMPACT_FOLDERS_DESC)
+			.addTextArea((text) => {
+				text.inputEl.rows = 4;
+				text
+					.setPlaceholder('journal/photos')
+					.setValue(this.plugin.settings.compactImageFolders)
+					.onChange((value) => {
+						this.plugin.settings.compactImageFolders = value;
+						this.plugin.applyCompactImageSettings();
+						this.saveSoon();
+					});
+			});
+
+		new Setting(this.containerEl)
+			.setName('Click to enlarge')
+			.setDesc(COMPACT_ZOOM_DESC)
+			.addToggle((toggle) => toggle
+				.setValue(this.plugin.settings.compactImageZoom)
+				.onChange(async (value) => {
+					this.plugin.settings.compactImageZoom = value;
+					this.plugin.applyCompactImageSettings();
+					await this.plugin.saveSettings();
+				}));
+
+		new Setting(this.containerEl)
+			.setName('Thumbnail size')
+			.setDesc(COMPACT_SIZE_DESC)
+			.addSlider((slider) => slider
+				.setLimits(COMPACT_IMAGE_MIN, COMPACT_IMAGE_MAX, 8)
+				.setValue(this.plugin.settings.compactImageSize)
+				.onChange((value) => {
+					this.plugin.settings.compactImageSize = value;
+					this.plugin.applyCompactImageSettings();
+					this.saveSoon();
+				}));
 	}
 
 	private renderPublishingSettings(): void {
@@ -733,4 +905,6 @@ type TypographyNumberKey = Exclude<keyof DgsToolkitSettings,
 	'enableCustomContainers' | 'enableEditorColonBlocks' | 'defaultType'
 	| 'enableTypography' | 'enableEditingTypography'
 	| 'enableFolderPublishing' | 'publishingSourceFolder' | 'publishingTargetFolder'
-	| 'fontFamily' | 'editingFontFamily'>;
+	| 'fontFamily' | 'editingFontFamily'
+	| 'enableCompactImages' | 'compactImageSize' | 'compactImageScope' | 'compactImageZoom'
+	| 'compactImageFolders'>;

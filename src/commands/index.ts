@@ -51,6 +51,12 @@ export function registerCommands(plugin: DgsToolkitPlugin): void {
 	});
 
 	plugin.addCommand({
+		id: 'toggle-compact-images',
+		name: 'Toggle compact images',
+		callback: () => void plugin.toggleCompactImages(),
+	});
+
+	plugin.addCommand({
 		id: 'publish-folder-to-final-publishing-folder',
 		name: 'Publish folder to final publishing folder',
 		callback: () => void chooseAndPublishFolder(plugin),

@@ -1207,3 +1207,30 @@
 .cm-line.dgs-cm-block--nested {
 	background: color-mix(in srgb, var(--text-faint) 6%, transparent);
 }
+
+/* Compact images: embeds shrink to thumbnails, like Ulysses, in both reading
+   and editing views. An explicit ![[image.png|400]] width is capped too.
+   Obsidian puts a note's cssclasses on its view container, so a note opts out
+   with `full-images`, or opts in with `compact-images` when the scope is
+   opt-in. Notes in the configured folders get .dgs-compact-folder on their
+   leaf. Keep these selectors in step with src/compact-images.ts. */
+.dgs-compact-images:not(.dgs-compact-opt-in) :is(.markdown-preview-view, .markdown-source-view):not(.full-images) :is(.image-embed img, img.image-embed, .markdown-rendered p > img):not(.dgs-image-expanded),
+.dgs-compact-images :is(.markdown-preview-view, .markdown-source-view).compact-images :is(.image-embed img, img.image-embed, .markdown-rendered p > img):not(.dgs-image-expanded),
+.dgs-compact-images .dgs-compact-folder :is(.markdown-preview-view, .markdown-source-view):not(.full-images) :is(.image-embed img, img.image-embed, .markdown-rendered p > img):not(.dgs-image-expanded) {
+	max-width: min(var(--dgs-thumbnail-size, 200px), 100%) !important;
+	max-height: var(--dgs-thumbnail-size, 200px) !important;
+	width: auto !important;
+	height: auto !important;
+	object-fit: contain;
+	border-radius: var(--radius-s);
+}
+
+.dgs-compact-zoom:not(.dgs-compact-opt-in) :is(.markdown-preview-view, .markdown-source-view):not(.full-images) :is(.image-embed img, img.image-embed, .markdown-rendered p > img),
+.dgs-compact-zoom :is(.markdown-preview-view, .markdown-source-view).compact-images :is(.image-embed img, img.image-embed, .markdown-rendered p > img),
+.dgs-compact-zoom .dgs-compact-folder :is(.markdown-preview-view, .markdown-source-view):not(.full-images) :is(.image-embed img, img.image-embed, .markdown-rendered p > img) {
+	cursor: zoom-in;
+}
+
+.dgs-compact-zoom img.dgs-image-expanded {
+	cursor: zoom-out;
+}

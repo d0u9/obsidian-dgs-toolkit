@@ -1,6 +1,12 @@
 import type { EditorView } from '@codemirror/view';
 import { MarkdownView, Notice, Plugin } from 'obsidian';
 import { registerCommands } from './commands';
+import {
+	applyCompactImages,
+	clearCompactImages,
+	registerCompactFolderTracking,
+	registerCompactImageZoom,
+} from './compact-images';
 import { colonBlockEditorExtension, refreshColonBlocks } from './editor/block-decorations';
 import { ColonBlockSuggest } from './editor/block-suggest';
 import {
@@ -24,6 +30,9 @@ export default class DgsToolkitPlugin extends Plugin {
 	async onload(): Promise<void> {
 		await this.loadSettings();
 		this.applyTypographySettings();
+		this.applyCompactImageSettings();
+		registerCompactImageZoom(this);
+		registerCompactFolderTracking(this);
 
 		this.registerMarkdownPostProcessor((element) => {
 			if (!this.shouldRenderCustomContainers(element)) return;
@@ -42,6 +51,7 @@ export default class DgsToolkitPlugin extends Plugin {
 		this.crossSectionContainerObserver?.disconnect();
 		this.crossSectionContainerObserver = null;
 		this.clearTypographySettings();
+		clearCompactImages(this);
 	}
 
 	private clearTypographySettings(): void {
@@ -208,6 +218,17 @@ export default class DgsToolkitPlugin extends Plugin {
 				this.settings.enableEditingTypography,
 			),
 		});
+	}
+
+	applyCompactImageSettings(): void {
+		applyCompactImages(this);
+	}
+
+	async toggleCompactImages(): Promise<void> {
+		this.settings.enableCompactImages = !this.settings.enableCompactImages;
+		this.applyCompactImageSettings();
+		await this.saveSettings();
+		new Notice(this.settings.enableCompactImages ? 'Compact images on.' : 'Compact images off.');
 	}
 
 	async loadSettings(): Promise<void> {
