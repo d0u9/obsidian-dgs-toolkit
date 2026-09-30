@@ -15,29 +15,53 @@ const prod = process.argv[2] === 'production';
 /**
  * Where the built plugin lands. The repository root by default, which is what
  * the release workflow collects its assets from; set DGS_PLUGIN_OUTDIR, in the
- * environment or in an untracked .env, to build straight into a vault instead.
+ * environment or in an untracked .env, to build straight into vaults instead.
+ * Several plugin folders are separated by `:`, the way PATH is.
  */
-function outputDirectory() {
-	if (process.env.DGS_PLUGIN_OUTDIR) return process.env.DGS_PLUGIN_OUTDIR;
-	if (!existsSync('.env')) return '.';
-	const line = readFileSync('.env', 'utf8')
-		.split('\n')
-		.map((entry) => entry.trim())
-		.find((entry) => entry.startsWith('DGS_PLUGIN_OUTDIR='));
-	if (!line) return '.';
-	return line.slice('DGS_PLUGIN_OUTDIR='.length).trim().replace(/^["']|["']$/g, '');
+function outputDirectories() {
+	let value = process.env.DGS_PLUGIN_OUTDIR;
+	if (!value && existsSync('.env')) {
+		const line = readFileSync('.env', 'utf8')
+			.split('\n')
+			.map((entry) => entry.trim())
+			.find((entry) => entry.startsWith('DGS_PLUGIN_OUTDIR='));
+		value = line?.slice('DGS_PLUGIN_OUTDIR='.length).trim().replace(/^["']|["']$/g, '');
+	}
+	const directories = (value ?? '').split(':').map((entry) => entry.trim()).filter(Boolean);
+	return directories.length > 0 ? directories : ['.'];
 }
 
-const outDir = outputDirectory();
-if (outDir !== '.') mkdirSync(outDir, { recursive: true });
+const outDirs = outputDirectories();
+const [outDir, ...extraOutDirs] = outDirs;
+for (const directory of outDirs) {
+	if (directory !== '.') mkdirSync(directory, { recursive: true });
+}
 
-/** A plugin folder needs the manifest and styles beside main.js to load. */
+/**
+ * A plugin folder needs the manifest and styles beside main.js to load. esbuild
+ * writes main.js to the first folder only, so the others get a copy of it.
+ */
 function copyPluginAssets() {
-	if (outDir === '.') return;
-	for (const asset of ['manifest.json', 'styles.css']) {
-		if (existsSync(asset)) copyFileSync(asset, join(outDir, asset));
+	for (const directory of extraOutDirs) {
+		copyFileSync(join(outDir, 'main.js'), join(directory, 'main.js'));
+	}
+	for (const directory of outDirs) {
+		if (directory === '.') continue;
+		for (const asset of ['manifest.json', 'styles.css']) {
+			if (existsSync(asset)) copyFileSync(asset, join(directory, asset));
+		}
 	}
 }
+
+/** Watch mode rebuilds on its own, so the copies follow every build. */
+const copyAfterBuild = {
+	name: 'copy-plugin-assets',
+	setup(build) {
+		build.onEnd((result) => {
+			if (result.errors.length === 0) copyPluginAssets();
+		});
+	},
+};
 
 const context = await esbuild.context({
 	banner: {
@@ -69,13 +93,12 @@ const context = await esbuild.context({
 	treeShaking: true,
 	outfile: join(outDir, 'main.js'),
 	minify: prod,
+	plugins: [copyAfterBuild],
 });
 
 if (prod) {
 	await context.rebuild();
-	copyPluginAssets();
 	process.exit(0);
 } else {
-	copyPluginAssets();
 	await context.watch();
 }

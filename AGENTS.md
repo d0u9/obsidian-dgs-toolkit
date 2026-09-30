@@ -33,26 +33,33 @@ npm run dev
 npm run build
 ```
 
-### Building for two vaults
+### Building into the vault
 
-`DGS_PLUGIN_OUTDIR`, set in the environment or in an untracked `.env`, sends the
-build into a vault's plugin folder instead of the repository root. Only one
-destination is written per run, so a vault that was not built into keeps
-whatever `main.js` it had last.
+The only vault on this machine is the iCloud vault `Douglas.S`. It keeps two
+plugin folders, one for desktop and one for mobile:
 
-The repository root is itself a plugin folder in the local vault, and its
-`styles.css` and `manifest.json` are the tracked sources, edited in place. A run
-that goes to another vault therefore leaves the local one holding fresh CSS and
-a stale `main.js` — a combination that behaves like neither version and has
-already cost an afternoon of chasing a bug that only existed in the mismatch.
+```
+~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Douglas.S/.obsidian/plugins/dgs-toolkit
+~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Douglas.S/.obsidian-mobile/plugins/dgs-toolkit
+```
 
-**Always build both vaults after changing any source file — the local vault and
-the iCloud vault — without being asked.** A change is not finished until both
-have it; the user tests in either one.
+`DGS_PLUGIN_OUTDIR`, set in the environment or in an untracked `.env`, lists the
+plugin folders to build into, separated by `:` the way `PATH` is. The `.env`
+names both folders above, so one run updates desktop and mobile together:
+esbuild writes `main.js` to the first folder, and the build copies `main.js`,
+`manifest.json`, and `styles.css` into every folder on the list. Watch mode
+copies after each rebuild too.
+
+The repository root is not a plugin folder in any vault. A build there only
+produces the release assets.
+
+**Always run `npm run build` after changing any source file, without being
+asked.** A change is not finished until both folders have it; the user tests on
+desktop and on mobile. If `.env` is missing, recreate it:
 
 ```bash
-DGS_PLUGIN_OUTDIR=. npm run build   # the local vault, at the repository root
-npm run build                       # the iCloud vault, per .env
+I="$HOME/Library/Mobile Documents/iCloud~md~obsidian/Documents/Douglas.S"
+printf 'DGS_PLUGIN_OUTDIR="%s:%s"\n' "$I/.obsidian/plugins/dgs-toolkit" "$I/.obsidian-mobile/plugins/dgs-toolkit" > .env
 ```
 
 ## Linting
