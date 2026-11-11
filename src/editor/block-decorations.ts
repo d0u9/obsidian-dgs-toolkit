@@ -59,6 +59,8 @@ export function colonBlockEditorExtension(plugin: DgsToolkitPlugin): Extension {
 	});
 }
 
+const DELIMITER_TEXT = Decoration.mark({ class: 'dgs-cm-delimiter-text' });
+
 function buildDecorations(state: EditorState, plugin: DgsToolkitPlugin): DecorationSet {
 	const builder = new RangeSetBuilder<Decoration>();
 	// Source mode asks for the raw text, so it gets it unshaped.
@@ -74,6 +76,13 @@ function buildDecorations(state: EditorState, plugin: DgsToolkitPlugin): Decorat
 			line,
 			Decoration.line({ class: mark.classes.join(' ') }),
 		);
+		// A fence is set smaller than its block. The line itself cannot be
+		// resized (see styles.css), so the size goes on the text inside it,
+		// which leaves the line's height to the block's own type.
+		const end = state.doc.lineAt(line).to;
+		if (mark.classes.includes('dgs-cm-delimiter') && end > line) {
+			builder.add(line, end, DELIMITER_TEXT);
+		}
 	}
 	return builder.finish();
 }

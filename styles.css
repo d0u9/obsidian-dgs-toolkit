@@ -1132,17 +1132,23 @@
 	font-family: 'Avenir Next', 'Heiti SC', 'Hiragino Sans GB', sans-serif;
 }
 
-/* The fences are scaffolding, not text: present enough to find, quiet enough
-   to read past. */
-.cm-line.dgs-cm-delimiter {
-	opacity: .65;
+/* The fences are scaffolding, not text: one monospace face, one colour and a
+   size down for every fence, whatever block it opens. They are set on the
+   text rather than the line, so the block's colour cannot tint them and the
+   size leaves the line's height alone (see above). */
+.cm-line .dgs-cm-delimiter-text {
 	color: var(--text-faint);
 	font-family: var(--font-monospace);
+	font-size: .82em;
+}
+
+.cm-line.dgs-cm-unclosed,
+.cm-line.dgs-cm-unclosed .dgs-cm-delimiter-text {
+	color: var(--color-red);
 }
 
 .cm-line.dgs-cm-unclosed {
 	border-bottom: 1px dotted var(--color-red);
-	color: var(--color-red);
 }
 
 .cm-line.dgs-cm-block--lead {
