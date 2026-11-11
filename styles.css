@@ -1070,12 +1070,13 @@
 /* Editor shapes: the same reading rhythm, applied to lines rather than to a
    rebuilt DOM, so the text stays editable.
 
-   None of these rules may set font-size. CodeMirror samples one line to derive
-   the character width and line height it estimates every off-screen line with;
-   lines of differing size make that sample depend on what happens to be in
-   view, so the estimate oscillates, the measure loop restarts until CodeMirror
-   gives up, and the scroll position is lost with it. Line height, padding,
-   font family and letter spacing are all measured per line, and are safe. */
+   Lines are sized like the rendered blocks. Until Obsidian 1.15 that lost the
+   scroll position: CodeMirror estimated off-screen lines from one sampled line,
+   lines of differing size made the estimate oscillate, and the measure loop
+   gave up. A 2,000-line note with ninety resized blocks no longer jumps on
+   1.15 desktop; mobile is untested. If wheel scrolling near the end of a long
+   note snaps back to the cursor again, the font-size rules below are the
+   first suspect. */
 /* Blocks need an outside edge here too. The first and last marks land on the
    two delimiter lines, so the space goes above the opener and below the closer.
    Padding rather than margin: CodeMirror measures lines with offsetHeight,
@@ -1121,25 +1122,22 @@
 	padding-bottom: 0;
 }
 
-/* The rendered view sets these blocks smaller than the body. A line here cannot
-   be sized without wrecking CodeMirror's height estimate, so they borrow a face
-   that reads smaller instead: Heiti sets a smaller face inside the em box than
-   PingFang and strokes it lighter. Hiragino backs it up on the machines Heiti
-   has been dropped from. The blocks set in a serif keep theirs. */
+/* The rendered view's sizes. The colophon and caption are set a little larger
+   than there, .68rem being too small to edit in. */
+.cm-line.dgs-cm-block--lead { font-size: .94em; }
 .cm-line.dgs-cm-block--epigraph,
-.cm-line.dgs-cm-block--aside,
-.cm-line.dgs-cm-block--compnote {
-	font-family: 'Avenir Next', 'Heiti SC', 'Hiragino Sans GB', sans-serif;
-}
+.cm-line.dgs-cm-block--aside { font-size: .9em; }
+.cm-line.dgs-cm-block--compnote,
+.markdown-source-view.mod-cm6 .cm-line.dgs-cm-block--imgcap { font-size: .8em; }
 
-/* The fences are scaffolding, not text: one monospace face, one colour and a
-   size down for every fence, whatever block it opens. They are set on the
-   text rather than the line, so the block's colour cannot tint them and the
-   size leaves the line's height alone (see above). */
+/* The fences are scaffolding, not text: one monospace face, one colour and one
+   size for every fence, whatever block it opens. They are set on the text, so
+   the block's colour cannot tint them, and sized from the body rather than the
+   block, so a fence in a caption matches one in an aside. */
 .cm-line .dgs-cm-delimiter-text {
 	color: var(--text-faint);
 	font-family: var(--font-monospace);
-	font-size: .82em;
+	font-size: calc(var(--font-text-size) * .82);
 }
 
 .cm-line.dgs-cm-unclosed,
@@ -1212,10 +1210,9 @@
 	color: var(--text-muted);
 }
 
-/* The rendered compnote is a colophon: pale, set to the right, and pushed well
-   clear of the text above it. The editor cannot set it smaller, so it takes the
-   rest, and skips the epigraph's hairline and narrowed measure — the two things
-   that would otherwise make the pair look alike from across the page. */
+/* The rendered compnote is a colophon: small, pale, set to the right, and
+   pushed well clear of the text above it. It skips the epigraph's hairline and
+   narrowed measure, which would make the pair look alike from across the page. */
 .cm-line.dgs-cm-block--compnote {
 	--dgs-cm-block-gap: var(--dgs-cm-gap-compnote);
 	color: var(--text-faint);
@@ -1227,12 +1224,6 @@
    are as well or a caption's list would keep the body's size and spacing. */
 .markdown-source-view.mod-cm6 .cm-line.dgs-cm-block--imgcap,
 .markdown-source-view.mod-cm6 .cm-line.dgs-cm-block--imgcap.HyperMD-list-line {
-	/* A caption cannot be set smaller than the body here, so it is set tighter
-	   instead: the rendered view's 1.55 is looser than the body's 1.5 and reads
-	   as no difference at all. Line height is measured per line, so unlike font
-	   size it costs the height estimate nothing. */
-	--dgs-imgcap-line-height: 1.25;
-	--dgs-imgcap-font-family: 'Avenir Next', 'Heiti SC', 'Hiragino Sans GB', sans-serif;
 	--list-spacing: 0;
 	--line-height-normal: var(--dgs-imgcap-line-height);
 	--list-indent: var(--dgs-imgcap-list-indent);
@@ -1245,7 +1236,7 @@
 }
 
 /* Markers and inline spans carry their own sizing in the editor. */
-.markdown-source-view.mod-cm6 .cm-line.dgs-cm-block--imgcap :is(span, div, .list-bullet, .list-number) {
+.markdown-source-view.mod-cm6 .cm-line.dgs-cm-block--imgcap :is(span, div, .list-bullet, .list-number):not(.dgs-cm-delimiter-text) {
 	font-size: inherit;
 	line-height: inherit;
 }

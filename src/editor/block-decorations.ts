@@ -76,9 +76,8 @@ function buildDecorations(state: EditorState, plugin: DgsToolkitPlugin): Decorat
 			line,
 			Decoration.line({ class: mark.classes.join(' ') }),
 		);
-		// A fence is set smaller than its block. The line itself cannot be
-		// resized (see styles.css), so the size goes on the text inside it,
-		// which leaves the line's height to the block's own type.
+		// A fence is styled apart from its block, so its text gets a span
+		// of its own.
 		const end = state.doc.lineAt(line).to;
 		if (mark.classes.includes('dgs-cm-delimiter') && end > line) {
 			builder.add(line, end, DELIMITER_TEXT);
