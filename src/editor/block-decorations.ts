@@ -8,6 +8,7 @@ import {
 } from '@codemirror/state';
 import { Decoration, EditorView, type DecorationSet } from '@codemirror/view';
 import { editorLivePreviewField } from 'obsidian';
+import { CREDITED_TYPES } from '../blocks';
 import { containsCjk } from '../render/custom-container';
 import type DgsToolkitPlugin from '../main';
 
@@ -82,6 +83,8 @@ export function markLines(document: Text, defaultType: string): Map<number, Line
 	const marks = new Map<number, LineMark>();
 	const open: OpenBlock[] = [];
 	let codeFence: string | null = null;
+	// The top-level block that closed last, while only blank lines follow it.
+	let closedAbove: { from: number; type: string } | null = null;
 
 	for (let number = 1; number <= document.lines; number += 1) {
 		const line = document.line(number);
@@ -95,6 +98,7 @@ export function markLines(document: Text, defaultType: string): Map<number, Line
 		}
 		if (codeFence !== null) {
 			markInside(marks, line.from, open);
+			closedAbove = null;
 			continue;
 		}
 
@@ -106,6 +110,7 @@ export function markLines(document: Text, defaultType: string): Map<number, Line
 			addClass(marks, line.from, 'dgs-cm-block--last');
 			open.pop();
 			markCjkVerse(marks, document, current, number);
+			if (open.length === 0) closedAbove = { from: line.from, type: current.type };
 			continue;
 		}
 
@@ -114,6 +119,8 @@ export function markLines(document: Text, defaultType: string): Map<number, Line
 			const type = (opening[2] ?? defaultType).toLowerCase();
 			if (KNOWN_TYPE.test(type)) {
 				markInside(marks, line.from, open);
+				if (open.length === 0 && closedAbove) markNeighbours(marks, closedAbove, line.from, type);
+				closedAbove = null;
 				open.push({
 					type,
 					fence: (opening[1] ?? ':::').length,
@@ -130,6 +137,7 @@ export function markLines(document: Text, defaultType: string): Map<number, Line
 		}
 
 		markInside(marks, line.from, open);
+		if (text.trim() !== '') closedAbove = null;
 
 		// A blank line between stanzas. Latin leading is tighter than the CJK
 		// leading beside it, so the break is given a height of its own rather
@@ -147,6 +155,26 @@ export function markLines(document: Text, defaultType: string): Map<number, Line
 		markCjkVerse(marks, document, block, document.lines);
 	}
 	return marks;
+}
+
+/**
+ * Two blocks with only blank lines between them share one gap, the larger of
+ * their two, as margins collapse in the rendered view: the closer above learns
+ * the type below so CSS can compare the gaps. A compnote under a block it
+ * credits gives up the gap altogether, the blank line is space enough.
+ */
+function markNeighbours(
+	marks: Map<number, LineMark>,
+	above: { from: number; type: string },
+	openerFrom: number,
+	type: string,
+): void {
+	addClass(marks, above.from, 'dgs-cm-before-block');
+	addClass(marks, above.from, `dgs-cm-next--${type}`);
+	addClass(marks, openerFrom, 'dgs-cm-after-block');
+	if (type === 'compnote' && CREDITED_TYPES.includes(above.type)) {
+		addClass(marks, above.from, 'dgs-cm-before-credit');
+	}
 }
 
 /**

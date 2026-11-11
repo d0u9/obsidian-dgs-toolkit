@@ -44,16 +44,21 @@
 	white-space: pre-wrap;
 }
 
-/* Outer gaps are shared by the boxed and the segmented form of each block. */
-.dgs-custom-container[data-type='lead'],
-.markdown-rendered .dgs-lead-segment {
-	--dgs-lead-gap: clamp(2.5rem, 6.25vh, 3.75rem);
-}
-
-.dgs-custom-container[data-type='epigraph'],
-.markdown-rendered .dgs-epigraph-segment {
-	--dgs-epigraph-gap-top: clamp(3.25rem, 8.75vh, 5.5rem);
-	--dgs-epigraph-gap-bottom: clamp(3.75rem, 10vh, 6.25rem);
+/* Every block's outer gaps, in one place. The boxed and the segmented form of
+   a block both read them, and so does a credit line, which takes over the gap
+   below the block it belongs to. Neighbouring gaps are margins, so they merge
+   to the larger of the two instead of adding up. The website
+   (doug_su_photography, `src/styles/writing-blocks.css`) keeps its own copy of
+   these rules; change both together. */
+.markdown-rendered,
+.dgs-custom-container {
+	/* The website's values. A lead opens a page there, so it has no gap above;
+	   here it can sit anywhere in a note and takes the gap on both sides. */
+	--dgs-lead-gap: clamp(2rem, 5vh, 3rem);
+	--dgs-epigraph-gap-top: clamp(2.5rem, 7vh, 4.5rem);
+	--dgs-epigraph-gap-bottom: clamp(3rem, 8vh, 5rem);
+	--dgs-poem-gap: clamp(1.25rem, 3vh, 1.75rem);
+	--dgs-aside-gap: clamp(2rem, 5vh, 3.25rem);
 }
 
 .dgs-custom-container[data-type='lead'] {
@@ -94,6 +99,12 @@
    as a block of text. The editor takes everything here but the size. */
 .dgs-custom-container[data-type='poem'],
 .markdown-rendered .dgs-poem-segment,
+/* Directly below another block the opener has no gap of its own, so the
+   hairline moves up into the one the closer above now holds. */
+.cm-line.dgs-cm-block--epigraph.dgs-cm-after-block::before {
+	top: calc(var(--dgs-cm-block-gap) / -2);
+}
+
 .cm-line.dgs-cm-block--poem {
 	--dgs-poem-font-size: 1.02em;
 	--dgs-poem-letter-spacing: .012em;
@@ -109,7 +120,7 @@
 }
 
 .dgs-custom-container[data-type='poem'] {
-	margin: clamp(1.25rem, 3vh, 1.75rem) 0;
+	margin: var(--dgs-poem-gap) 0;
 	padding-left: clamp(1rem, 3vw, 2rem);
 	font-family: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', 'Songti SC', STSong, serif;
 	font-size: var(--dgs-poem-font-size);
@@ -204,7 +215,6 @@
 }
 
 .markdown-rendered .dgs-poem-segment.dgs-poem-segment {
-	margin-block: 0;
 	padding-left: clamp(1rem, 3vw, 2rem);
 	font-family: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', 'Songti SC', STSong, serif;
 	font-size: var(--dgs-poem-font-size);
@@ -215,11 +225,11 @@
 }
 
 .markdown-rendered .dgs-poem-segment--first {
-	padding-top: clamp(1.25rem, 3vh, 1.75rem);
+	margin-top: var(--dgs-poem-gap);
 }
 
 .markdown-rendered .dgs-poem-segment--last {
-	padding-bottom: clamp(1.25rem, 3vh, 1.75rem);
+	margin-bottom: var(--dgs-poem-gap);
 }
 
 .markdown-rendered .dgs-poem-segment + .dgs-poem-segment:not(.dgs-poem-segment--first) {
@@ -229,11 +239,6 @@
 .markdown-rendered .dgs-poem-segment--cjk {
 	letter-spacing: var(--dgs-poem-letter-spacing-cjk);
 	line-height: var(--dgs-poem-line-height-cjk);
-}
-
-.dgs-custom-container[data-type='aside'],
-.markdown-rendered .dgs-aside-segment {
-	--dgs-aside-gap: clamp(3.75rem, 9.5vh, 6rem);
 }
 
 .dgs-custom-container[data-type='aside'] {
@@ -248,12 +253,16 @@
 	text-align: left;
 }
 
-/* Multi-paragraph asides span Obsidian rendering sections like poems do. */
+/* Multi-paragraph asides span Obsidian rendering sections like poems do.
+
+   Every segmented block takes its outer gaps as margins on its first and last
+   segment, so the gaps merge with a neighbour's instead of adding up. The
+   doubled-class body rules must not set block margins or padding: they outrank
+   the single-class first and last rules and would zero the gaps silently. */
 .markdown-rendered .dgs-aside-segment.dgs-aside-segment {
 	max-width: 40rem;
-	margin-block: 0;
 	margin-inline: auto;
-	padding: 0 0 0 clamp(1.1rem, 3vw, 1.6rem);
+	padding-inline-start: clamp(1.1rem, 3vw, 1.6rem);
 	border-left: 1px solid #c5c4be;
 	color: #747470;
 	font-family: inherit;
@@ -280,7 +289,6 @@
 .markdown-rendered .dgs-epigraph-segment.dgs-epigraph-segment {
 	position: relative;
 	max-width: 30rem;
-	margin-block: 0;
 	margin-inline: auto;
 	color: #747470;
 	font-family: inherit;
@@ -315,7 +323,6 @@
 
 /* Multi-paragraph leads span Obsidian rendering sections like poems do. */
 .markdown-rendered .dgs-lead-segment.dgs-lead-segment {
-	margin-block: 0;
 	color: #666662;
 	font-family: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', 'Songti SC', STSong, serif;
 	font-size: .94em;
@@ -345,15 +352,15 @@
 	--dgs-imgcap-font-size: .68rem;
 	--dgs-imgcap-font-weight: var(--font-normal, 400);
 	--dgs-imgcap-line-height: 1.55;
-	/* Pulls the caption up towards the image it belongs to. */
-	--dgs-imgcap-gap-top: -1.25rem;
+	/* A caption is the credit line of whatever sits above it: the image. */
+	--dgs-credit-gap: .35rem;
 	/* Roughly one and a half characters: enough to hang a marker, no more. */
 	--dgs-imgcap-list-indent: 1.5em;
 }
 
 .dgs-custom-container[data-type='imgcap'] {
 	max-width: none;
-	margin: var(--dgs-imgcap-gap-top) 0 clamp(2rem, 5vh, 3rem);
+	margin: 0 0 clamp(2rem, 5vh, 3rem);
 	color: var(--dgs-imgcap-color);
 	font-family: var(--dgs-imgcap-font-family);
 	font-size: var(--dgs-imgcap-font-size);
@@ -364,17 +371,12 @@
 
 /* Multi-block captions span Obsidian rendering sections like poems do. */
 .markdown-rendered .dgs-imgcap-segment.dgs-imgcap-segment {
-	margin-block: 0;
 	color: var(--dgs-imgcap-color);
 	font-family: var(--dgs-imgcap-font-family);
 	font-size: var(--dgs-imgcap-font-size);
 	font-weight: var(--dgs-imgcap-font-weight);
 	line-height: var(--dgs-imgcap-line-height);
 	text-align: left;
-}
-
-.markdown-rendered .dgs-imgcap-segment--first {
-	margin-top: var(--dgs-imgcap-gap-top);
 }
 
 .markdown-rendered .dgs-imgcap-segment--last {
@@ -386,16 +388,13 @@
 	display: none;
 }
 
-.markdown-rendered .dgs-before-imgcap.dgs-before-imgcap {
-	margin-bottom: 0;
-}
-
 .dgs-custom-container[data-type='imgcap'] .dgs-custom-container__content,
 .dgs-custom-container[data-type='compnote'] .dgs-custom-container__content {
 	white-space: pre-line;
 }
 
 .dgs-custom-container[data-type='compnote'] {
+	--dgs-credit-gap: clamp(1rem, 2.5vh, 1.5rem);
 	margin: clamp(4rem, 10vh, 7rem) 0 0;
 	color: #a3a3a0;
 	font-size: .68rem;
@@ -407,6 +406,24 @@
 .dgs-custom-container[data-type='compnote'].dgs-custom-container--cjk {
 	letter-spacing: .02em;
 }
+
+/* A credit line belongs to the block above it: a caption to its image, and a
+   compnote to a lead, epigraph, poem or aside (`CREDITED_TYPES`) instead of to
+   the page. The block above gives up its bottom gap, its last paragraph's
+   included, and the credit line's own `--dgs-credit-gap` is the whole distance. */
+.markdown-rendered .dgs-before-credit.dgs-before-credit,
+.markdown-rendered .dgs-before-credit.dgs-before-credit > :last-child {
+	margin-bottom: 0;
+}
+
+.markdown-rendered .dgs-credit.dgs-credit {
+	margin-top: var(--dgs-credit-gap);
+}
+
+.markdown-rendered .dgs-credit[data-credits='lead'] { margin-bottom: var(--dgs-lead-gap); }
+.markdown-rendered .dgs-credit[data-credits='epigraph'] { margin-bottom: var(--dgs-epigraph-gap-bottom); }
+.markdown-rendered .dgs-credit[data-credits='poem'] { margin-bottom: var(--dgs-poem-gap); }
+.markdown-rendered .dgs-credit[data-credits='aside'] { margin-bottom: var(--dgs-aside-gap); }
 
 .markdown-rendered hr.dgs-before-compnote {
 	display: none;
@@ -521,8 +538,9 @@
 	.dgs-aside-segment,
 	.dgs-epigraph-segment,
 	.dgs-lead-segment,
-	.dgs-imgcap-segment
-) > p {
+	.dgs-imgcap-segment,
+	.dgs-before-credit
+) > p:not(.dgs-before-credit) {
 	margin-block-end: var(--dgs-paragraph-spacing);
 }
 
@@ -1072,6 +1090,37 @@
 	padding-bottom: var(--dgs-cm-block-gap, 1.25rem);
 }
 
+/* Each type's gap is named here, outside its own lines, so the closer of the
+   block above can read it. Padding does not collapse the way the rendered
+   view's margins do, so two blocks in a row would otherwise stack both gaps:
+   the lower opener drops its gap and the closer above takes the larger one. */
+.markdown-source-view {
+	--dgs-cm-gap-lead: clamp(1.25rem, 3vh, 1.9rem);
+	--dgs-cm-gap-epigraph: clamp(1.6rem, 4.4vh, 2.75rem);
+	--dgs-cm-gap-poem: clamp(1rem, 2.5vh, 1.5rem);
+	--dgs-cm-gap-aside: clamp(1.9rem, 4.75vh, 3rem);
+	--dgs-cm-gap-compnote: clamp(2rem, 5vh, 3.5rem);
+}
+
+.cm-line.dgs-cm-next--lead { --dgs-cm-next-gap: var(--dgs-cm-gap-lead); }
+.cm-line.dgs-cm-next--epigraph { --dgs-cm-next-gap: var(--dgs-cm-gap-epigraph); }
+.cm-line.dgs-cm-next--poem { --dgs-cm-next-gap: var(--dgs-cm-gap-poem); }
+.cm-line.dgs-cm-next--aside { --dgs-cm-next-gap: var(--dgs-cm-gap-aside); }
+.cm-line.dgs-cm-next--compnote { --dgs-cm-next-gap: var(--dgs-cm-gap-compnote); }
+
+.cm-line.dgs-cm-block--first.dgs-cm-after-block {
+	padding-top: 0;
+}
+
+.cm-line.dgs-cm-block--last.dgs-cm-before-block {
+	padding-bottom: max(var(--dgs-cm-block-gap, 1.25rem), var(--dgs-cm-next-gap, 1.25rem));
+}
+
+/* A credit line keeps only the blank line above it, as in the rendered view. */
+.cm-line.dgs-cm-block--last.dgs-cm-before-credit {
+	padding-bottom: 0;
+}
+
 /* The rendered view sets these blocks smaller than the body. A line here cannot
    be sized without wrecking CodeMirror's height estimate, so they borrow a face
    that reads smaller instead: Heiti sets a smaller face inside the em box than
@@ -1097,14 +1146,14 @@
 }
 
 .cm-line.dgs-cm-block--lead {
-	--dgs-cm-block-gap: clamp(1.25rem, 3vh, 1.9rem);
+	--dgs-cm-block-gap: var(--dgs-cm-gap-lead);
 	color: var(--text-muted);
 	font-family: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', 'Songti SC', STSong, serif;
 	line-height: 1.75;
 }
 
 .cm-line.dgs-cm-block--epigraph {
-	--dgs-cm-block-gap: clamp(1.6rem, 4.4vh, 2.75rem);
+	--dgs-cm-block-gap: var(--dgs-cm-gap-epigraph);
 	/* The rendered epigraph is capped at 30rem and centred. A line cannot be
 	   centred with auto margins here, so the measure is narrowed from the left
 	   instead, which is the edge the ragged text is set away from. */
@@ -1131,7 +1180,7 @@
 }
 
 .cm-line.dgs-cm-block--poem {
-	--dgs-cm-block-gap: clamp(1rem, 2.5vh, 1.5rem);
+	--dgs-cm-block-gap: var(--dgs-cm-gap-poem);
 	padding-inline-start: clamp(1rem, 3vw, 2rem);
 	font-family: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', 'Songti SC', STSong, serif;
 	letter-spacing: var(--dgs-poem-letter-spacing);
@@ -1149,7 +1198,7 @@
 }
 
 .cm-line.dgs-cm-block--aside {
-	--dgs-cm-block-gap: clamp(1.9rem, 4.75vh, 3rem);
+	--dgs-cm-block-gap: var(--dgs-cm-gap-aside);
 	padding-inline-start: .9em;
 	/* Stands in for the rendered aside's 40rem cap. */
 	padding-inline-end: clamp(0rem, 8vw, 5rem);
@@ -1162,7 +1211,7 @@
    rest, and skips the epigraph's hairline and narrowed measure — the two things
    that would otherwise make the pair look alike from across the page. */
 .cm-line.dgs-cm-block--compnote {
-	--dgs-cm-block-gap: clamp(2rem, 5vh, 3.5rem);
+	--dgs-cm-block-gap: var(--dgs-cm-gap-compnote);
 	color: var(--text-faint);
 	text-align: right;
 }

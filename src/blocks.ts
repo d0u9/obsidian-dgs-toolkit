@@ -24,6 +24,13 @@ export const SUPPORTED_BLOCKS: readonly BlockType[] = [
 	},
 ];
 
+/**
+ * A compnote is a colophon, set well clear of the text above it. Set straight
+ * below one of these blocks it is that block's source instead, so both views
+ * pull it up into a credit line.
+ */
+export const CREDITED_TYPES: readonly string[] = ['lead', 'epigraph', 'poem', 'aside'];
+
 export function blockExample(block: BlockType): string {
 	return `:::${block.snippet ?? block.type}`;
 }

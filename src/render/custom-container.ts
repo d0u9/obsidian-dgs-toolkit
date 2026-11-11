@@ -1,3 +1,5 @@
+import { CREDITED_TYPES } from '../blocks';
+
 const DELIMITER = /^(:{3,})\s*(?:([a-zA-Z][a-zA-Z0-9_-]*)(?:\{([^}]*)\})?(?:\s+(.+))?)?\s*$/;
 const CLOSING_DELIMITER = /^(:{3,})\s*$/;
 const ATTRIBUTE_NAME = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
@@ -16,7 +18,7 @@ interface OpeningDelimiter {
 	raw?: string;
 }
 
-const ADJACENCY_CLASSES = ['dgs-before-imgcap', 'dgs-before-compnote'] as const;
+const ADJACENCY_CLASSES = ['dgs-before-compnote'] as const;
 const PREVIEW_CHROME = '.markdown-preview-pusher, .mod-header, .mod-footer';
 const LIST_DELIMITER_CLASS = 'dgs-list-delimiter';
 
@@ -407,6 +409,70 @@ function markCrossSectionBlocks(root: HTMLElement): void {
 	}
 
 	markCrossSectionImgcaps(root);
+	markCreditLines(root);
+}
+
+const creditedBlock = (type: string): string =>
+	`.dgs-${type}-segment--last, .dgs-custom-container[data-type='${type}']`;
+const CREDITED_BLOCK = CREDITED_TYPES.map(creditedBlock).join(',');
+
+const CREDIT_LINES = [
+	".dgs-custom-container:is([data-type='compnote'], [data-type='imgcap'])",
+	'.dgs-imgcap-segment--first',
+].join(',');
+const CREDIT_CLASSES = ['dgs-before-credit', 'dgs-credit'];
+
+function clearCreditClasses(root: HTMLElement): void {
+	root.querySelectorAll(CREDIT_CLASSES.map((name) => `.${name}`).join(',')).forEach(
+		(element) => element.removeClasses(CREDIT_CLASSES),
+	);
+	root.querySelectorAll<HTMLElement>('[data-credits]').forEach(
+		(element) => delete element.dataset.credits,
+	);
+}
+
+/**
+ * Pairs each credit line with the block it belongs to: a caption with whatever
+ * sits above it, a compnote only with a block it can credit. Runs over the
+ * whole preview, after the segment pass, because that block is usually in the
+ * section above.
+ */
+function markCreditLines(root: HTMLElement): void {
+	clearCreditClasses(root);
+	for (const line of Array.from(root.querySelectorAll<HTMLElement>(CREDIT_LINES))) {
+		const above = visibleBlockAbove(line, root);
+		if (!above || above.matches(PREVIEW_CHROME)) continue;
+		let anchor: HTMLElement | null = above;
+		if (line.dataset.type === 'compnote') {
+			// A section that holds a boxed block ends with it.
+			if (!anchor.matches(CREDITED_BLOCK)) anchor = anchor.lastElementChild as HTMLElement | null;
+			if (!anchor?.matches(CREDITED_BLOCK)) continue;
+			// The pair ends where the block did, so the line takes its gap below.
+			const credited = CREDITED_TYPES.find((type) => anchor?.matches(creditedBlock(type)));
+			if (credited) line.dataset.credits = credited;
+		}
+		anchor.addClass('dgs-before-credit');
+		line.addClass('dgs-credit');
+	}
+}
+
+/**
+ * The nearest block above `element` that shows anything. The first block of a
+ * section looks into the section above; a fence on a section of its own is
+ * hidden, so it is passed over. The first block inside a container has
+ * nothing above it that it could belong to.
+ */
+function visibleBlockAbove(element: HTMLElement, root: HTMLElement): HTMLElement | null {
+	let above = element.previousElementSibling as HTMLElement | null;
+	if (!above) {
+		const section = topLevelBlockOf(element, root);
+		if (!section || section === element || element.parentElement !== section) return null;
+		above = section.previousElementSibling as HTMLElement | null;
+	}
+	while (above && delimiterRole(above) !== null) {
+		above = above.previousElementSibling as HTMLElement | null;
+	}
+	return above;
 }
 
 function markCrossSectionImgcaps(root: HTMLElement): void {
@@ -450,10 +516,6 @@ function markCrossSectionImgcaps(root: HTMLElement): void {
 		const bounds = visible.length > 0 ? visible : segments;
 		bounds[0]?.addClass('dgs-imgcap-segment--first');
 		bounds[bounds.length - 1]?.addClass('dgs-imgcap-segment--last');
-		const preceding = blocks[first - 1];
-		if (preceding && !preceding.matches(PREVIEW_CHROME)) {
-			preceding.addClass('dgs-before-imgcap');
-		}
 		index = closingIndex;
 	}
 }
@@ -465,7 +527,9 @@ export function renderCustomContainers(root: HTMLElement, defaultType: string): 
 	buildContainers(root, defaultType);
 
 	const preview = root.closest<HTMLElement>('.markdown-preview-sizer');
+	// Outside a preview (an embed, a hover) the root holds the whole note.
 	if (preview) markCrossSectionBlocks(preview);
+	else markCreditLines(root);
 }
 
 function buildContainers(root: HTMLElement, defaultType: string): void {
@@ -523,9 +587,7 @@ function buildContainers(root: HTMLElement, defaultType: string): void {
 		// A longer fence may wrap blocks of its own.
 		if (opening.fence > 3) buildContainers(content, defaultType);
 		const precedingBlock = opener.previousElementSibling;
-		if (opening.type === 'imgcap') {
-			precedingBlock?.addClass('dgs-before-imgcap');
-		} else if (opening.type === 'compnote' && precedingBlock?.tagName === 'HR') {
+		if (opening.type === 'compnote' && precedingBlock?.tagName === 'HR') {
 			precedingBlock.addClass('dgs-before-compnote');
 		}
 		opener.replaceWith(container);
@@ -536,6 +598,7 @@ function buildContainers(root: HTMLElement, defaultType: string): void {
 
 export function restoreCustomContainers(root: HTMLElement): void {
 	clearAdjacencyClasses(root);
+	clearCreditClasses(root);
 	root.querySelectorAll<HTMLElement>('.dgs-unclosed-delimiter').forEach(
 		(element) => clearUnclosed(element),
 	);
