@@ -22,6 +22,8 @@ import {
 } from './settings';
 import { applyVariables, typographyVariables } from './typography';
 
+const DEVICE_TEXT_SCALE_KEY = 'dgs-device-text-scale';
+
 export default class DgsToolkitPlugin extends Plugin {
 	settings!: DgsToolkitSettings;
 	private crossSectionContainerObserver: MutationObserver | null = null;
@@ -56,10 +58,11 @@ export default class DgsToolkitPlugin extends Plugin {
 
 	private clearTypographySettings(): void {
 		const workspace = this.app.workspace.containerEl;
-		workspace.removeClasses(['dgs-page-typography', 'dgs-editor-typography']);
+		workspace.removeClasses(['dgs-page-typography', 'dgs-editor-typography', 'dgs-device-text-scale']);
 		applyVariables(workspace, {
 			...blankWhenOff(typographyVariables(this.settings, 'reading', '--dgs-'), false),
 			...blankWhenOff(typographyVariables(this.settings, 'editing', '--dgs-editing-'), false),
+			'--dgs-device-text-scale': null,
 		});
 	}
 
@@ -207,8 +210,11 @@ export default class DgsToolkitPlugin extends Plugin {
 		const workspace = this.app.workspace.containerEl;
 		workspace.toggleClass('dgs-page-typography', this.settings.enableTypography);
 		workspace.toggleClass('dgs-editor-typography', this.settings.enableEditingTypography);
+		const scale = this.getDeviceTextScale();
+		workspace.toggleClass('dgs-device-text-scale', scale !== 1);
 
 		applyVariables(workspace, {
+			'--dgs-device-text-scale': scale === 1 ? null : String(scale),
 			...blankWhenOff(
 				typographyVariables(this.settings, 'reading', '--dgs-'),
 				this.settings.enableTypography,
@@ -218,6 +224,20 @@ export default class DgsToolkitPlugin extends Plugin {
 				this.settings.enableEditingTypography,
 			),
 		});
+	}
+
+	/**
+	 * Screens differ in how large a CSS pixel looks, and the settings sync
+	 * between machines, so this one value is kept on the device instead.
+	 */
+	getDeviceTextScale(): number {
+		const value = Number(this.app.loadLocalStorage(DEVICE_TEXT_SCALE_KEY));
+		return Number.isFinite(value) && value > 0 ? value : 1;
+	}
+
+	setDeviceTextScale(scale: number): void {
+		this.app.saveLocalStorage(DEVICE_TEXT_SCALE_KEY, scale === 1 ? null : scale);
+		this.applyTypographySettings();
 	}
 
 	applyCompactImageSettings(): void {

@@ -1,4 +1,4 @@
-import { FuzzySuggestModal, Modal, Setting, type ToggleComponent } from 'obsidian';
+import { ConfirmationModal, FuzzySuggestModal, Modal, Setting, type ToggleComponent } from 'obsidian';
 import type { PublishPlan, PublishDecision, PublishingTargetKind, VaultPull } from './folder-publisher';
 import {
 	mergeRows,
@@ -62,7 +62,7 @@ export interface ConfirmPublishingOptions {
 	onConfirm: (plan: PublishPlan) => void;
 }
 
-export class ConfirmPublishingModal extends Modal {
+export class ConfirmPublishingModal extends ConfirmationModal {
 	private comparison: FolderComparison | null = null;
 	// Paths the user unchecked: the destination version of each is kept.
 	private readonly keptPaths = new Set<string>();
@@ -79,6 +79,16 @@ export class ConfirmPublishingModal extends Modal {
 	) {
 		super(app);
 		this.modalEl.addClass('dgs-publishing-modal');
+		// The button row lives outside the content, so it survives each
+		// re-render and is only hidden while a file diff is open.
+		this.addCancelButton();
+		this.addButton((button) => button
+			.setCta()
+			.setInitialFocus()
+			.setButtonText(options.targetKind === 'missing' ? 'Copy' : 'Replace')
+			.onClick(() => {
+				this.options.onConfirm({ decisions: this.decisions(), pulls: this.pulls() });
+			}));
 		// Registered after the modal's own handler, so this one runs first and
 		// keeps Escape inside the dialog while a file diff is open.
 		this.scope.register([], 'Escape', () => {
@@ -92,11 +102,13 @@ export class ConfirmPublishingModal extends Modal {
 	}
 
 	onOpen(): void {
+		void super.onOpen();
 		this.renderSummary();
 		void this.runComparison();
 	}
 
 	onClose(): void {
+		super.onClose();
 		this.releaseObjectUrls();
 		this.contentEl.empty();
 	}
@@ -138,18 +150,7 @@ export class ConfirmPublishingModal extends Modal {
 		}
 
 		this.renderChanges(comparisonError);
-
-		new Setting(this.contentEl)
-			.addButton((button) => button
-				.setButtonText('Cancel')
-				.onClick(() => this.close()))
-			.addButton((button) => button
-				.setCta()
-				.setButtonText(this.options.targetKind === 'missing' ? 'Copy' : 'Replace')
-				.onClick(() => {
-					this.close();
-					this.options.onConfirm({ decisions: this.decisions(), pulls: this.pulls() });
-				}));
+		this.buttonContainerEl.show();
 	}
 
 	private decisions(): PublishDecision[] {
@@ -494,6 +495,7 @@ export class ConfirmPublishingModal extends Modal {
 		this.contentEl.empty();
 		this.contentEl.removeClass('dgs-publishing-content--summary');
 		this.contentEl.addClass('dgs-publishing-content--diff');
+		this.buttonContainerEl.hide();
 		this.renderDiffPaths(change);
 		let repaint = (): void => {};
 		let refreshPull = (): void => {};

@@ -455,67 +455,18 @@
 .theme-dark .dgs-custom-container[data-type='aside'],
 .theme-dark .markdown-rendered .dgs-aside-segment.dgs-aside-segment { border-color: #595955; }
 
-/* Settings project navigation. */
-.dgs-settings-navigation {
-	display: flex;
-	gap: .15rem;
-	margin: .25rem 0 1.75rem;
-	padding: 0 .45rem;
-	overflow-x: auto;
-	border: 0;
-	border-bottom: 2px solid var(--background-modifier-border);
-	border-radius: 0;
-	background: transparent;
-	box-shadow: none;
+/* Text size on this device. Obsidian's text sizes are set on the body; they
+   are captured there and scaled inside note views only, so the sidebars,
+   tabs and menus keep their size. A view cannot scale its own variable, hence
+   the copy under another name. */
+body {
+	--dgs-body-text-size: var(--font-text-size);
+	--dgs-body-preferred-size: var(--font-preferred-size);
 }
 
-.dgs-settings-navigation > button.dgs-settings-navigation__item {
-	position: relative;
-	flex: 0 0 auto;
-	min-height: 2.35rem;
-	margin-bottom: -2px;
-	padding: .55rem .85rem .65rem;
-	border: 1px solid transparent;
-	border-bottom: 0;
-	border-radius: var(--radius-s) var(--radius-s) 0 0;
-	background: transparent;
-	color: var(--text-muted);
-	font-size: var(--font-ui-small);
-	font-weight: 500;
-	letter-spacing: .005em;
-	cursor: pointer;
-	box-shadow: none;
-	transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
-}
-
-.dgs-settings-navigation > button.dgs-settings-navigation__item:not(.is-active) {
-	border-color: transparent;
-	background: transparent;
-	box-shadow: none;
-}
-
-.dgs-settings-navigation > button.dgs-settings-navigation__item:not(.is-active):hover {
-	background: var(--background-modifier-hover);
-	color: var(--text-normal);
-}
-
-.dgs-settings-navigation > button.dgs-settings-navigation__item.is-active {
-	background: var(--background-primary-alt);
-	color: var(--text-normal);
-	font-weight: 600;
-	border-color: var(--background-modifier-border-hover);
-	transform: translateY(-2px);
-	box-shadow: 0 -4px 10px rgb(0 0 0 / .14), inset 0 1px 0 rgb(255 255 255 / .04);
-}
-
-.dgs-settings-navigation__item.is-active::after {
-	display: none;
-}
-
-@media (max-width: 520px) {
-	.dgs-settings-navigation {
-		width: 100%;
-	}
+.dgs-device-text-scale :is(.markdown-source-view, .markdown-preview-view) {
+	--font-text-size: calc(var(--dgs-body-text-size) * var(--dgs-device-text-scale));
+	--font-preferred-size: calc(var(--dgs-body-preferred-size) * var(--dgs-device-text-scale));
 }
 
 /* Reading-view typography controls. */
@@ -525,9 +476,9 @@
 }
 
 .dgs-page-typography .markdown-rendered {
-	--font-text-size: var(--dgs-font-size);
+	--font-text-size: calc(var(--dgs-font-size) * var(--dgs-device-text-scale, 1));
 	font-family: var(--dgs-font-family, var(--font-text));
-	font-size: var(--dgs-font-size);
+	font-size: var(--font-text-size);
 	letter-spacing: var(--dgs-letter-spacing);
 	word-spacing: var(--dgs-word-spacing);
 	line-height: var(--dgs-line-height);
@@ -549,9 +500,9 @@
 }
 
 .dgs-editor-typography .markdown-source-view.mod-cm6 .cm-content {
-	--font-text-size: var(--dgs-editing-font-size);
+	--font-text-size: calc(var(--dgs-editing-font-size) * var(--dgs-device-text-scale, 1));
 	font-family: var(--dgs-editing-font-family, var(--font-text));
-	font-size: var(--dgs-editing-font-size);
+	font-size: var(--font-text-size);
 	letter-spacing: var(--dgs-editing-letter-spacing);
 	word-spacing: var(--dgs-editing-word-spacing);
 }
@@ -564,27 +515,12 @@
 	padding-bottom: var(--dgs-editing-paragraph-spacing);
 }
 
-.dgs-settings-navigation--secondary {
-	margin-top: -.35rem;
-	margin-bottom: 1rem;
-	font-size: var(--font-ui-smaller);
-}
-
 .dgs-typography-preview {
-	position: sticky;
-	top: 0;
-	z-index: 1;
-	margin-bottom: 1rem;
+	width: 100%;
 	padding: .8rem 1rem;
 	border: 1px solid var(--background-modifier-border);
 	border-radius: var(--radius-m);
 	background: var(--background-primary);
-}
-
-.dgs-typography-preview__label {
-	margin-bottom: .4rem;
-	color: var(--text-muted);
-	font-size: var(--font-ui-smaller);
 }
 
 /* Fed the same custom properties the workspace gets, so the sample and a note
@@ -623,37 +559,6 @@
 	color: var(--text-muted);
 }
 
-.dgs-typography-font {
-	width: min(22rem, 45vw);
-}
-
-.dgs-typography-number {
-	width: 5.5rem;
-	text-align: end;
-}
-
-/*
- * A long destination path needs a wide field, but a fixed width squeezes the
- * setting's own name and description into a column one word wide. The row is
- * shared out instead: the field grows into whatever is left, and both halves
- * keep a floor.
- */
-.dgs-publishing-setting .setting-item-info {
-	flex: 1 1 16rem;
-	min-width: 12rem;
-}
-
-.dgs-publishing-setting .setting-item-control {
-	flex: 1 1 18rem;
-	min-width: 0;
-}
-
-.dgs-publishing-path {
-	flex: 1 1 auto;
-	width: auto;
-	min-width: 0;
-}
-
 .dgs-publishing-preview {
 	display: grid;
 	gap: .45rem;
@@ -666,40 +571,6 @@
 	font-family: var(--font-monospace);
 	font-size: var(--font-ui-smaller);
 	overflow-wrap: anywhere;
-}
-
-.dgs-colon-block-list {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: .55rem;
-	margin-top: .75rem;
-}
-
-.dgs-colon-block-list__item {
-	display: flex;
-	align-items: baseline;
-	gap: .7rem;
-	min-width: 0;
-	padding: .7rem .8rem;
-	border: 1px solid var(--background-modifier-border);
-	border-radius: var(--radius-m);
-	background: var(--background-secondary);
-}
-
-.dgs-colon-block-list__item code {
-	flex: 0 0 auto;
-	color: var(--text-accent);
-	font-size: var(--font-ui-small);
-}
-
-.dgs-colon-block-list__item span {
-	min-width: 0;
-	color: var(--text-muted);
-	font-size: var(--font-ui-smaller);
-}
-
-@media (max-width: 620px) {
-	.dgs-colon-block-list { grid-template-columns: 1fr; }
 }
 
 .dgs-publishing-modal {
