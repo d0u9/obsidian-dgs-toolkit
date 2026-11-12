@@ -1,10 +1,12 @@
 import {
 	App,
 	Platform,
+	debounce,
 	PluginSettingTab,
 	type Setting,
 	type SettingDefinitionItem,
 	type SettingGroupItem,
+	type SliderComponent,
 } from 'obsidian';
 import { SUPPORTED_BLOCKS, blockExample } from './blocks';
 import { normalizePublishingTarget } from './publishing/paths';
@@ -181,19 +183,11 @@ export class DgsToolkitSettingTab extends PluginSettingTab {
 				name: 'Page typography',
 				desc: 'Adjust reading and editing views independently.',
 				items: [
-					{
-						name: 'Text size on this device',
-						desc: 'Scale note text on this device only. Not synced, so a laptop and a desktop can differ. The interface keeps its size.',
-						control: {
-							type: 'slider',
-							key: DEVICE_SCALE_KEY,
-							defaultValue: 1,
-							min: 0.8,
-							max: 1.5,
-							step: 0.05,
-							displayFormat: percent,
-						},
-					},
+					this.liveSlider(
+						'Text size on this device',
+						'Scale note text on this device only. Not synced, so a laptop and a desktop can differ. The interface keeps its size.',
+						DEVICE_SCALE_KEY, 0.8, 1.5, 0.05, percent,
+					),
 					this.getTypographyGroup('reading'),
 					this.getTypographyGroup('editing'),
 				],
@@ -242,19 +236,7 @@ export class DgsToolkitSettingTab extends PluginSettingTab {
 							defaultValue: DEFAULT_SETTINGS.compactImageZoom,
 						},
 					},
-					{
-						name: 'Thumbnail size',
-						desc: COMPACT_SIZE_DESC,
-						control: {
-							type: 'slider',
-							key: 'compactImageSize',
-							defaultValue: DEFAULT_SETTINGS.compactImageSize,
-							min: COMPACT_IMAGE_MIN,
-							max: COMPACT_IMAGE_MAX,
-							step: 8,
-							displayFormat: px,
-						},
-					},
+					this.liveSlider('Thumbnail size', COMPACT_SIZE_DESC, 'compactImageSize', COMPACT_IMAGE_MIN, COMPACT_IMAGE_MAX, 8, px),
 				],
 			},
 			{
@@ -314,10 +296,65 @@ export class DgsToolkitSettingTab extends PluginSettingTab {
 	}
 
 	async setControlValue(key: string, value: unknown): Promise<void> {
+		if (!this.assign(key, value)) return;
+		this.applySetting(key);
+		await this.plugin.saveSettings();
+	}
+
+	/**
+	 * A declarative slider only reports where it was let go, so sliders are
+	 * drawn by hand: the value applies while dragging, and the write to disk
+	 * waits until the drag settles.
+	 */
+	private liveSlider(
+		name: string,
+		desc: string,
+		key: SettingKey,
+		min: number,
+		max: number,
+		step: number,
+		format: (value: number) => string,
+	): SettingGroupItem<SettingKey> {
+		return {
+			name,
+			desc,
+			render: (setting) => {
+				const fallback = key === DEVICE_SCALE_KEY ? 1 : DEFAULT_SETTINGS[key] as number;
+				const commit = (value: number): void => {
+					if (!this.assign(key, value)) return;
+					this.applySetting(key);
+					this.saveSoon();
+				};
+				let slider: SliderComponent | undefined;
+				setting.addExtraButton((button) => button
+					.setIcon('rotate-ccw')
+					.setTooltip('Restore default')
+					// Deferred so the button's handler returns before the row's
+					// slider moves.
+					.onClick(() => window.setTimeout(() => {
+						slider?.setValue(fallback);
+						commit(fallback);
+					}, 0)));
+				setting.addSlider((component) => {
+					slider = component
+						.setLimits(min, max, step)
+						.setValue(this.getControlValue(key) as number)
+						.setDisplayFormat(format)
+						.setInstant(true)
+						.onChange(commit);
+				});
+			},
+		};
+	}
+
+	private readonly saveSoon = debounce(() => void this.plugin.saveSettings(), 400, true);
+
+	/** Stores a value; false when it was turned away or needs no plugin save. */
+	private assign(key: string, value: unknown): boolean {
 		switch (key) {
 			case DEVICE_SCALE_KEY:
 				if (typeof value === 'number' && Number.isFinite(value)) this.plugin.setDeviceTextScale(value);
-				return;
+				return false;
 			case 'enableCustomContainers':
 			case 'enableEditorColonBlocks':
 			case 'enableTypography':
@@ -325,37 +362,36 @@ export class DgsToolkitSettingTab extends PluginSettingTab {
 			case 'enableFolderPublishing':
 			case 'enableCompactImages':
 			case 'compactImageZoom':
-				if (typeof value !== 'boolean') return;
+				if (typeof value !== 'boolean') return false;
 				this.plugin.settings[key] = value;
 				break;
 			case 'compactImageFolders':
 			case 'publishingSourceFolder':
-				if (typeof value !== 'string') return;
+				if (typeof value !== 'string') return false;
 				this.plugin.settings[key] = key === 'publishingSourceFolder' ? value.trim() : value;
 				break;
 			case 'publishingTargetFolder':
-				if (typeof value !== 'string') return;
+				if (typeof value !== 'string') return false;
 				this.plugin.settings.publishingTargetFolder = normalizePublishingTarget(value);
 				break;
 			case 'compactImageScope':
-				if (value !== 'all' && value !== 'opt-in') return;
+				if (value !== 'all' && value !== 'opt-in') return false;
 				this.plugin.settings.compactImageScope = value;
 				break;
 			case 'fontFamily':
 			case 'editingFontFamily':
-				if (typeof value !== 'string') return;
+				if (typeof value !== 'string') return false;
 				this.plugin.settings[key] = sanitizeFontFamily(value);
 				break;
 			case 'defaultType':
-				if (typeof value !== 'string' || !value.trim()) return;
+				if (typeof value !== 'string' || !value.trim()) return false;
 				this.plugin.settings.defaultType = value.trim();
 				break;
 			default:
-				if (!isNumberKey(key) || typeof value !== 'number' || !Number.isFinite(value)) return;
+				if (!isNumberKey(key) || typeof value !== 'number' || !Number.isFinite(value)) return false;
 				this.plugin.settings[key] = value;
 		}
-		this.applySetting(key);
-		await this.plugin.saveSettings();
+		return true;
 	}
 
 	private applySetting(key: string): void {
@@ -373,19 +409,7 @@ export class DgsToolkitSettingTab extends PluginSettingTab {
 		const editing = view === 'editing';
 		const keys = editing ? EDITING_KEYS : READING_KEYS;
 		const [fontFamily, fontSize, lineWidth, letterSpacing, wordSpacing, lineHeight, paragraphSpacing] = keys;
-		const slider = (
-			name: string,
-			desc: string,
-			key: TypographyNumberKey,
-			min: number,
-			max: number,
-			step: number,
-			displayFormat: (value: number) => string,
-		): SettingGroupItem<SettingKey> => ({
-			name,
-			desc,
-			control: { type: 'slider', key, defaultValue: DEFAULT_SETTINGS[key], min, max, step, displayFormat },
-		});
+		const slider = this.liveSlider.bind(this);
 		const label = editing ? 'Editing view' : 'Reading view';
 		return {
 			type: 'group',

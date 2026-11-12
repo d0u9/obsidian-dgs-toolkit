@@ -129,9 +129,11 @@ Obsidian APIs over compatibility code. `DgsToolkitSettingTab` in
 `getControlValue()` and `setControlValue()`. There is no `display()`; do not add
 one back, Obsidian bypasses it when definitions exist.
 
-Prefer a declarative control (`slider`, `folder`, `text` with `validate`, an
-`action` row) over a `render: (setting) => …` row. Use `render` only for what
-no control expresses, such as the typography preview. A value that must not
+Prefer a declarative control (`folder`, `text` with `validate`, an `action`
+row) over a `render: (setting) => …` row. Use `render` for what no control
+expresses: the typography preview, and every slider. A declarative `slider`
+reports only where it was let go, so sliders go through `liveSlider()`, which
+applies the value while dragging and debounces the save. A value that must not
 sync, like the device text scale, gets its own key handled in
 `getControlValue` / `setControlValue`.
 
