@@ -93,7 +93,7 @@ const COMPACT_SCOPE_OPTIONS: Record<CompactImageScope, string> = {
 	'opt-in': 'Opt-in notes only',
 };
 const COMPACT_FOLDERS_DESC = `With opt-in notes only, notes in these folders and their subfolders use thumbnails too. One vault-relative folder per line. A note can still opt out with cssclasses: ${FULL_IMAGES_CLASS}.`;
-const COMPACT_ZOOM_DESC = 'Select a thumbnail to show it at full size. Select it again to shrink it.';
+const COMPACT_ZOOM_DESC = 'Select a thumbnail to show it at full size. Select it again, or another thumbnail, to shrink it.';
 const COMPACT_SIZE_DESC = `Maximum thumbnail width and height in pixels (${COMPACT_IMAGE_MIN}–${COMPACT_IMAGE_MAX}).`;
 
 /** Stored on the device rather than in the synced settings; see main.ts. */
