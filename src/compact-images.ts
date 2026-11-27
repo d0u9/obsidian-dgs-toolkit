@@ -92,14 +92,15 @@ export function registerCompactImageZoom(plugin: DgsToolkitPlugin): void {
 			const { enableCompactImages, compactImageZoom } = plugin.settings;
 			if (!enableCompactImages || !compactImageZoom) return;
 			const image = event.target as Node | null;
-			if (!image?.instanceOf(HTMLImageElement) || !image.matches(COMPACT_IMAGE_SELECTOR)) return;
-			event.preventDefault();
-			event.stopPropagation();
-			const expand = !image.hasClass(EXPANDED_CLASS);
-			// Only one image stays expanded: opening another shrinks the rest.
-			for (const other of Array.from(image.doc.querySelectorAll(`.${EXPANDED_CLASS}`))) {
+			const isThumbnail = !!image?.instanceOf(HTMLImageElement) && image.matches(COMPACT_IMAGE_SELECTOR);
+			const expand = isThumbnail && !image.hasClass(EXPANDED_CLASS);
+			// Only one image stays expanded: a click anywhere shrinks the rest.
+			for (const other of Array.from(doc.querySelectorAll(`.${EXPANDED_CLASS}`))) {
 				other.removeClass(EXPANDED_CLASS);
 			}
+			if (!isThumbnail) return;
+			event.preventDefault();
+			event.stopPropagation();
 			image.toggleClass(EXPANDED_CLASS, expand);
 		}, { capture: true });
 	};
